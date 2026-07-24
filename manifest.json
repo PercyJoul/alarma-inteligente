@@ -1,0 +1,14 @@
+{
+  "name": "Alarma Inteligente - Despiértate",
+  "short_name": "Alarma IA",
+  "description": "Alarma que solo se apaga cuando detecta que te levantas de la cama usando la cámara",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0a0a1a",
+  "theme_color": "#0a0a1a",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

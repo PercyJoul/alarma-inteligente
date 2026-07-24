@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>⏰ Alarma Inteligente - Despiértate</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-start; min-height: 100vh;
+  color: white; padding: 10px 8px; overflow: hidden;
+  position: relative; touch-action: manipulation;
+  background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0f0f2e 100%);
+}
+
+.alarm-title {
+  font-size: 1.5rem; font-weight: 900; margin: 4px 0 2px;
+  text-shadow: 0 0 20px rgba(255,100,50,0.4);
+  background: linear-gradient(90deg, #ff9f43, #ff6b6b, #feca57, #ff9f43);
+  background-size: 300% 300%; -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent; background-clip: text;
+  animation: gradient-shift 3s ease infinite;
+}
+@keyframes gradient-shift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.alarm-subtitle { font-size: 0.7rem; color: #a0a0c0; margin-bottom: 8px; letter-spacing: 1px; }
+
+/* Permission screen */
+.perm-screen {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 12px; animation: fade-in 0.5s ease;
+  width: 100%; max-width: 340px; text-align: center;
+}
+.perm-card {
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px; padding: 20px 16px; width: 100%;
+  backdrop-filter: blur(10px); box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+.perm-icon { font-size: 3rem; margin-bottom: 8px; }
+.perm-title { font-size: 1.1rem; font-weight: 700; color: #feca57; margin-bottom: 6px; }
+.perm-desc { font-size: 0.8rem; color: #a0a0c0; line-height: 1.5; margin-bottom: 12px; }
+.perm-btn {
+  width: 100%; padding: 12px; font-size: 0.95rem; font-weight: 700;
+  border: none; border-radius: 14px; cursor: pointer;
+  transition: all 0.3s ease; letter-spacing: 0.5px;
+  margin-top: 6px;
+}
+.perm-btn.primary {
+  background: linear-gradient(90deg, #ff9f43, #ff6b6b);
+  color: white; box-shadow: 0 4px 16px rgba(255,100,50,0.3);
+}
+.perm-btn.primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(255,100,50,0.5); }
+.perm-btn.secondary {
+  background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.15);
+  color: white;
+}
+.perm-btn.secondary:hover { border-color: #feca57; background: rgba(254,202,87,0.1); }
+.perm-status { font-size: 0.75rem; color: #48dbfb; margin-top: 8px; min-height: 18px; }
+
+/* Main alarm screen */
+.alarm-screen {
+  display: none; flex-direction: column; align-items: center;
+  gap: 10px; animation: fade-in 0.5s ease;
+  width: 100%; max-width: 340px;
+}
+.alarm-screen.show { display: flex; }
+
+/* Clock display */
+.clock-display {
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px; padding: 20px 24px; width: 100%; text-align: center;
+  backdrop-filter: blur(10px); box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  position: relative; overflow: hidden;
+}
+.clock-time {
+  font-size: 3.2rem; font-weight: 900; font-variant-numeric: tabular-nums;
+  color: #feca57; text-shadow: 0 0 30px rgba(254,202,87,0.4);
+  letter-spacing: 2px; line-height: 1;
+}
+.clock-date { font-size: 0.8rem; color: #a0a0c0; margin-top: 4px; }
+.clock-next { font-size: 0.7rem; color: #ff6b6b; margin-top: 6px; font-weight: 600; }
+
+/* Alarm setter */
+.alarm-setter {
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px; padding: 16px; width: 100%;
+  backdrop-filter: blur(10px);
+}
+.alarm-setter-title { font-size: 0.75rem; color: #a0a0c0; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; }
+.time-picker {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 12px;
+}
+.time-input {
+  background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 14px; color: white; font-size: 1.8rem; font-weight: 700;
+  width: 70px; text-align: center; padding: 8px; outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.time-input:focus { border-color: #feca57; box-shadow: 0 0 12px rgba(254,202,87,0.2); }
+.time-sep { font-size: 1.8rem; font-weight: 700; color: #feca57; }
+.alarm-toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 8px;
+}
+.alarm-toggle-label { font-size: 0.85rem; color: #c0c0e0; }
+.toggle-switch {
+  width: 52px; height: 28px; background: rgba(255,255,255,0.15);
+  border-radius: 14px; position: relative; cursor: pointer;
+  transition: background 0.3s;
+}
+.toggle-switch.on { background: linear-gradient(90deg, #ff9f43, #ff6b6b); }
+.toggle-switch::after {
+  content: ''; position: absolute; width: 24px; height: 24px;
+  background: white; border-radius: 50%; top: 2px; left: 2px;
+  transition: transform 0.3s; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+.toggle-switch.on::after { transform: translateX(24px); }
+
+/* Sound selector */
+.sound-selector {
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px; padding: 14px; width: 100%;
+}
+.sound-title { font-size: 0.75rem; color: #a0a0c0; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
+.sound-option {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 12px; cursor: pointer; transition: all 0.2s;
+  margin-bottom: 6px; border: 1.5px solid transparent;
+}
+.sound-option:hover { background: rgba(255,255,255,0.05); }
+.sound-option.selected { border-color: #feca57; background: rgba(254,202,87,0.1); }
+.sound-emoji { font-size: 1.3rem; }
+.sound-name { font-size: 0.85rem; flex: 1; }
+.sound-preview { font-size: 0.7rem; padding: 4px 10px; border-radius: 20px; background: rgba(255,255,255,0.1); color: #feca57; }
+.sound-upload {
+  width: 100%; padding: 10px; margin-top: 8px;
+  border: 2px dashed rgba(255,255,255,0.2); border-radius: 12px;
+  background: rgba(255,255,255,0.03); color: #a0a0c0;
+  font-size: 0.8rem; text-align: center; cursor: pointer;
+  transition: all 0.2s;
+}
+.sound-upload:hover { border-color: #feca57; background: rgba(254,202,87,0.05); }
+
+/* Camera preview */
+.camera-preview {
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px; padding: 12px; width: 100%; text-align: center;
+  position: relative;
+}
+.camera-title { font-size: 0.75rem; color: #a0a0c0; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
+.camera-video {
+  width: 100%; max-width: 280px; border-radius: 14px;
+  background: #000; transform: scaleX(-1);
+  display: none;
+}
+.camera-video.active { display: block; }
+.camera-placeholder {
+  width: 100%; aspect-ratio: 4/3; background: linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+  border-radius: 14px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; color: #a0a0c0;
+  font-size: 0.8rem; gap: 8px;
+}
+.camera-placeholder.hidden { display: none; }
+.detection-status {
+  margin-top: 8px; font-size: 0.8rem; font-weight: 600;
+  padding: 6px 12px; border-radius: 20px; display: inline-block;
+}
+.detection-status.waiting { background: rgba(255,159,67,0.15); color: #ff9f43; }
+.detection-status.detected { background: rgba(46,204,113,0.15); color: #2ecc71; }
+.detection-status.none { background: rgba(255,255,255,0.1); color: #a0a0c0; }
+
+/* Ringing screen */
+.ringing-screen {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: none; flex-direction: column; align-items: center;
+  justify-content: center; z-index: 1000;
+  background: linear-gradient(135deg, #2d0a0a 0%, #4a0e0e 50%, #7a1f1f 100%);
+  animation: pulse-bg 1s ease-in-out infinite alternate;
+  padding: 20px; text-align: center;
+}
+.ringing-screen.show { display: flex; }
+@keyframes pulse-bg {
+  from { background: linear-gradient(135deg, #2d0a0a 0%, #4a0e0e 50%, #7a1f1f 100%); }
+  to { background: linear-gradient(135deg, #3d1515 0%, #5a2020 50%, #8a3030 100%); }
+}
+.ringing-icon { font-size: 5rem; animation: ring-shake 0.5s ease-in-out infinite; margin-bottom: 10px; }
+@keyframes ring-shake {
+  0%,100% { transform: rotate(-10deg) scale(1); }
+  50% { transform: rotate(10deg) scale(1.1); }
+}
+.ringing-time { font-size: 3rem; font-weight: 900; color: #feca57; text-shadow: 0 0 30px rgba(254,202,87,0.5); }
+.ringing-text { font-size: 1.1rem; color: #ff9f43; margin: 10px 0; font-weight: 700; }
+.ringing-instruction { font-size: 0.85rem; color: #e0a0a0; margin-bottom: 20px; line-height: 1.5; }
+.ringing-camera {
+  width: 80vw; max-width: 300px; border-radius: 16px;
+  border: 3px solid #ff6b6b; transform: scaleX(-1);
+  box-shadow: 0 0 30px rgba(255,100,50,0.4);
+}
+.ringing-status { margin-top: 12px; font-size: 1rem; font-weight: 700; color: #feca57; }
+.snooze-btn {
+  margin-top: 16px; padding: 12px 30px; font-size: 0.9rem; font-weight: 700;
+  border: 2px solid rgba(255,255,255,0.3); border-radius: 50px;
+  background: rgba(255,255,255,0.1); color: white; cursor: pointer;
+  transition: all 0.3s;
+}
+.snooze-btn:hover { background: rgba(255,255,255,0.2); transform: scale(1.05); }
+
+/* Volume control */
+.volume-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: rgba(255,255,255,0.06); border-radius: 14px;
+  padding: 10px 14px; margin-top: 6px;
+}
+.volume-icon { font-size: 1.2rem; }
+.volume-slider {
+  flex: 1; -webkit-appearance: none; appearance: none;
+  height: 6px; border-radius: 3px; background: rgba(255,255,255,0.15);
+  outline: none;
+}
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: linear-gradient(90deg, #ff9f43, #ff6b6b);
+  cursor: pointer; box-shadow: 0 2px 8px rgba(255,100,50,0.3);
+}
+
+/* Test button */
+.test-btn {
+  width: 100%; padding: 12px; font-size: 0.9rem; font-weight: 700;
+  border: 2px solid rgba(255,255,255,0.2); border-radius: 14px;
+  background: rgba(255,255,255,0.05); color: #feca57;
+  cursor: pointer; transition: all 0.3s; margin-top: 6px;
+}
+.test-btn:hover { border-color: #feca57; background: rgba(254,202,87,0.1); }
+
+/* Info footer */
+.info-footer {
+  margin-top: 10px; font-size: 0.65rem; color: rgba(255,255,255,0.3);
+  text-align: center; line-height: 1.4;
+}
+
+@media (max-height: 600px) {
+  .clock-time { font-size: 2.5rem; }
+  .ringing-icon { font-size: 3.5rem; }
+  .ringing-time { font-size: 2.2rem; }
+  .alarm-setter { padding: 12px; }
+  .sound-selector { padding: 10px; }
+}
+</style>
+</head>
+<body>
+
+<!-- PERMISSIONS SCREEN -->
+<div class="perm-screen" id="perm-screen">
+  <div class="perm-card">
+    <div class="perm-icon">⏰</div>
+    <div class="perm-title">Alarma Inteligente</div>
+    <div class="perm-desc">
+      Esta app usa tu <b>cámara</b> para detectar cuando te levantas de la cama y apagar la alarma automáticamente. 
+      También necesita acceso a <b>archivos de audio</b> para que elijas tu tono favorito.
+    </div>
+    <button class="perm-btn primary" id="perm-camera-btn" onclick="requestCamera()">📷 Permitir Cámara</button>
+    <button class="perm-btn secondary" id="perm-audio-btn" onclick="requestAudio()" style="display:none;">🎵 Permitir Audio</button>
+    <div class="perm-status" id="perm-status"></div>
+  </div>
+</div>
+
+<!-- MAIN ALARM SCREEN -->
+<div class="alarm-screen" id="alarm-screen">
+
+  <!-- Clock -->
+  <div class="clock-display">
+    <div class="clock-time" id="clock-time">00:00</div>
+    <div class="clock-date" id="clock-date">Lunes, 1 de Enero</div>
+    <div class="clock-next" id="clock-next">Próxima alarma: --:--</div>
+  </div>
+
+  <!-- Alarm Setter -->
+  <div class="alarm-setter">
+    <div class="alarm-setter-title">🎯 Configurar Alarma</div>
+    <div class="time-picker">
+      <input type="number" class="time-input" id="alarm-hour" min="0" max="23" value="07">
+      <span class="time-sep">:</span>
+      <input type="number" class="time-input" id="alarm-min" min="0" max="59" value="00">
+    </div>
+    <div class="alarm-toggle-row">
+      <span class="alarm-toggle-label">Alarma activada</span>
+      <div class="toggle-switch" id="alarm-toggle" onclick="toggleAlarm()"></div>
+    </div>
+  </div>
+
+  <!-- Sound Selector -->
+  <div class="sound-selector">
+    <div class="sound-title">🔔 Tono de Alarma</div>
+    <div class="sound-option selected" data-sound="default" onclick="selectSound('default')">
+      <span class="sound-emoji">🎺</span>
+      <span class="sound-name">Trompeta Clásica</span>
+      <span class="sound-preview" onclick="event.stopPropagation(); previewSound('default')">▶️ Probar</span>
+    </div>
+    <div class="sound-option" data-sound="birds" onclick="selectSound('birds')">
+      <span class="sound-emoji">🐦</span>
+      <span class="sound-name">Pájaros del Bosque</span>
+      <span class="sound-preview" onclick="event.stopPropagation(); previewSound('birds')">▶️ Probar</span>
+    </div>
+    <div class="sound-option" data-sound="electronic" onclick="selectSound('electronic')">
+      <span class="sound-emoji">🎹</span>
+      <span class="sound-name">Electrónico Moderno</span>
+      <span class="sound-preview" onclick="event.stopPropagation(); previewSound('electronic')">▶️ Probar</span>
+    </div>
+    <div class="sound-option" data-sound="peaceful" onclick="selectSound('peaceful')">
+      <span class="sound-emoji">🎵</span>
+      <span class="sound-name">Melodía Tranquila</span>
+      <span class="sound-preview" onclick="event.stopPropagation(); previewSound('peaceful')">▶️ Probar</span>
+    </div>
+    <div class="sound-upload" onclick="document.getElementById('custom-sound').click()">
+      📁 O usa tu propio tono (MP3/WAV)
+      <input type="file" id="custom-sound" accept="audio/*" style="display:none" onchange="handleCustomSound(event)">
+    </div>
+  </div>
+
+  <!-- Volume -->
+  <div class="volume-row">
+    <span class="volume-icon">🔊</span>
+    <input type="range" class="volume-slider" id="volume" min="0" max="100" value="80">
+    <span style="font-size:0.75rem; color:#a0a0c0; min-width:30px; text-align:right;" id="vol-display">80%</span>
+  </div>
+
+  <!-- Camera Preview -->
+  <div class="camera-preview">
+    <div class="camera-title">📷 Detección de Movimiento</div>
+    <video class="camera-video" id="camera-video" autoplay playsinline muted></video>
+    <div class="camera-placeholder" id="camera-placeholder">
+      <span style="font-size:2rem;">📷</span>
+      <span>Cámara activa para detección</span>
+    </div>
+    <div class="detection-status none" id="detection-status">Esperando alarma...</div>
+  </div>
+
+  <!-- Test Button -->
+  <button class="test-btn" onclick="testAlarm()">🧪 Probar Alarma Ahora</button>
+
+  <div class="info-footer">
+    La alarma solo se apagará cuando la cámara detecte que te has levantado de la cama.<br>
+    Asegúrate de que el celular esté apuntando hacia tu cama.
+  </div>
+</div>
+
+<!-- RINGING SCREEN -->
+<div class="ringing-screen" id="ringing-screen">
+  <div class="ringing-icon">⏰</div>
+  <div class="ringing-time" id="ringing-time">07:00</div>
+  <div class="ringing-text">🔥 ¡DESPIERTA! 🔥</div>
+  <div class="ringing-instruction">
+    Levántate de la cama para que la cámara te detecte<br>y apague la alarma automáticamente
+  </div>
+  <video class="ringing-camera" id="ringing-camera" autoplay playsinline muted></video>
+  <div class="ringing-status" id="ringing-status">Analizando...</div>
+  <button class="snooze-btn" onclick="snoozeAlarm()">😴 Posponer 5 min</button>
+</div>
+
+<script>
+(function() {
+  let alarmTime = { hour: 7, min: 0 };
+  let alarmActive = false;
+  let selectedSound = 'default';
+  let volume = 0.8;
+  let audioCtx = null;
+  let alarmInterval = null;
+  let isRinging = false;
+  let stream = null;
+  let customAudio = null;
+  let motionFrames = [];
+  let standingDetected = false;
+  let canvas = null;
+  let ctx = null;
+
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type, vol) {
+    try {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(vol || 0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + duration);
+    } catch(e) {}
+  }
+
+  function playTrumpet() {
+    const notes = [523, 659, 784, 1047, 784, 1047, 1319];
+    notes.forEach((n, i) => {
+      setTimeout(() => playTone(n, 0.4, 'square', volume * 0.15), i * 350);
+    });
+  }
+
+  function playBirds() {
+    for (let i = 0; i < 8; i++) {
+      setTimeout(() => {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const freq = 1500 + Math.random() * 1000;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq + 500, ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(volume * 0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.15);
+      }, i * 250 + Math.random() * 200);
+    }
+  }
+
+  function playElectronic() {
+    const notes = [220, 277, 330, 440, 330, 440, 554, 660];
+    notes.forEach((n, i) => {
+      setTimeout(() => {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(n, ctx.currentTime);
+        gain.gain.setValueAtTime(volume * 0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2000, ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.3);
+        osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.3);
+      }, i * 280);
+    });
+  }
+
+  function playPeaceful() {
+    const notes = [523, 659, 784, 659, 523, 392, 523];
+    notes.forEach((n, i) => {
+      setTimeout(() => playTone(n, 1.5, 'sine', volume * 0.12), i * 800);
+    });
+  }
+
+  function playAlarmSound() {
+    if (customAudio) {
+      customAudio.volume = volume;
+      customAudio.currentTime = 0;
+      customAudio.play().catch(() => {});
+      return;
+    }
+    switch(selectedSound) {
+      case 'default': playTrumpet(); break;
+      case 'birds': playBirds(); break;
+      case 'electronic': playElectronic(); break;
+      case 'peaceful': playPeaceful(); break;
+    }
+  }
+
+  window.previewSound = function(sound) {
+    const prev = selectedSound;
+    selectedSound = sound;
+    playAlarmSound();
+    selectedSound = prev;
+  };
+
+  window.requestCamera = async function() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'user', width: 320, height: 240 }, 
+        audio: false 
+      });
+      document.getElementById('perm-status').textContent = '✅ Cámara permitida';
+      document.getElementById('perm-camera-btn').style.display = 'none';
+      document.getElementById('perm-audio-btn').style.display = 'block';
+    } catch(err) {
+      document.getElementById('perm-status').textContent = '❌ Cámara denegada. La app no funcionará correctamente.';
+    }
+  };
+
+  window.requestAudio = async function() {
+    document.getElementById('perm-status').textContent = '✅ Audio listo (tonos incluidos)';
+    setTimeout(() => {
+      document.getElementById('perm-screen').style.display = 'none';
+      document.getElementById('alarm-screen').classList.add('show');
+      initCameraPreview();
+      startClock();
+      startAlarmCheck();
+    }, 800);
+  };
+
+  function initCameraPreview() {
+    if (!stream) return;
+    const video = document.getElementById('camera-video');
+    video.srcObject = stream;
+    video.classList.add('active');
+    document.getElementById('camera-placeholder').classList.add('hidden');
+  }
+
+  function initMotionDetection(videoElement, callback) {
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.width = 64; canvas.height = 48;
+      ctx = canvas.getContext('2d');
+    }
+    let lastFrame = null;
+    function analyze() {
+      if (!isRinging) return;
+      ctx.drawImage(videoElement, 0, 0, 64, 48);
+      const frameData = ctx.getImageData(0, 0, 64, 48);
+      const data = frameData.data;
+      if (lastFrame) {
+        let diff = 0; let motionPixels = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const rDiff = Math.abs(data[i] - lastFrame[i]);
+          const gDiff = Math.abs(data[i+1] - lastFrame[i+1]);
+          const bDiff = Math.abs(data[i+2] - lastFrame[i+2]);
+          const pixelDiff = (rDiff + gDiff + bDiff) / 3;
+          if (pixelDiff > 30) { diff += pixelDiff; motionPixels++; }
+        }
+        const upperMotion = motionPixels > 50;
+        const totalMotion = diff > 5000;
+        if (upperMotion && totalMotion) {
+          motionFrames.push(Date.now());
+          motionFrames = motionFrames.filter(t => Date.now() - t < 2000);
+          if (motionFrames.length > 8) callback(true);
+        }
+      }
+      lastFrame = new Uint8ClampedArray(data);
+      if (isRinging) requestAnimationFrame(analyze);
+    }
+    analyze();
+  }
+
+  function startClock() {
+    updateClock();
+    setInterval(updateClock, 1000);
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('clock-time').textContent = h + ':' + m;
+    const days = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+    const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    document.getElementById('clock-date').textContent = days[now.getDay()] + ', ' + now.getDate() + ' de ' + months[now.getMonth()];
+    if (alarmActive) {
+      const ah = String(alarmTime.hour).padStart(2, '0');
+      const am = String(alarmTime.min).padStart(2, '0');
+      document.getElementById('clock-next').textContent = 'Próxima alarma: ' + ah + ':' + am;
+    } else {
+      document.getElementById('clock-next').textContent = 'Alarma desactivada';
+    }
+  }
+
+  function startAlarmCheck() {
+    setInterval(() => {
+      if (!alarmActive || isRinging) return;
+      const now = new Date();
+      if (now.getHours() === alarmTime.hour && now.getMinutes() === alarmTime.min && now.getSeconds() === 0) {
+        triggerAlarm();
+      }
+    }, 1000);
+  }
+
+  function triggerAlarm() {
+    isRinging = true;
+    standingDetected = false;
+    motionFrames = [];
+    document.getElementById('ringing-screen').classList.add('show');
+    document.getElementById('ringing-time').textContent = String(alarmTime.hour).padStart(2,'0') + ':' + String(alarmTime.min).padStart(2,'0');
+    const ringCam = document.getElementById('ringing-camera');
+    if (stream) ringCam.srcObject = stream;
+    playAlarmSound();
+    alarmInterval = setInterval(() => { if (isRinging) playAlarmSound(); }, 2500);
+    setTimeout(() => {
+      initMotionDetection(ringCam, (standing) => {
+        if (standing && !standingDetected) {
+          standingDetected = true;
+          document.getElementById('ringing-status').textContent = '✅ ¡Persona detectada! Apagando...';
+          document.getElementById('ringing-status').style.color = '#2ecc71';
+          setTimeout(stopAlarm, 2000);
+        }
+      });
+    }, 1000);
+    document.getElementById('detection-status').textContent = '🔍 Analizando movimiento...';
+    document.getElementById('detection-status').className = 'detection-status waiting';
+  }
+
+  function stopAlarm() {
+    isRinging = false;
+    clearInterval(alarmInterval);
+    if (customAudio) customAudio.pause();
+    document.getElementById('ringing-screen').classList.remove('show');
+    document.getElementById('detection-status').textContent = 'Esperando alarma...';
+    document.getElementById('detection-status').className = 'detection-status none';
+    alarmActive = false;
+    document.getElementById('alarm-toggle').classList.remove('on');
+    updateClock();
+  }
+
+  window.snoozeAlarm = function() {
+    stopAlarm();
+    const now = new Date();
+    alarmTime.hour = now.getHours();
+    alarmTime.min = now.getMinutes() + 5;
+    if (alarmTime.min >= 60) { alarmTime.min -= 60; alarmTime.hour = (alarmTime.hour + 1) % 24; }
+    alarmActive = true;
+    document.getElementById('alarm-toggle').classList.add('on');
+    updateClock();
+    document.getElementById('detection-status').textContent = '⏰ Pospuesta 5 min';
+    document.getElementById('detection-status').className = 'detection-status waiting';
+  };
+
+  window.testAlarm = function() { triggerAlarm(); };
+
+  window.toggleAlarm = function() {
+    alarmActive = !alarmActive;
+    document.getElementById('alarm-toggle').classList.toggle('on', alarmActive);
+    const h = parseInt(document.getElementById('alarm-hour').value) || 7;
+    const m = parseInt(document.getElementById('alarm-min').value) || 0;
+    alarmTime = { hour: h, min: m };
+    updateClock();
+  };
+
+  window.selectSound = function(sound) {
+    selectedSound = sound;
+    document.querySelectorAll('.sound-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.dataset.sound === sound);
+    });
+  };
+
+  window.handleCustomSound = function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    customAudio = new Audio(url);
+    customAudio.loop = true;
+    const container = document.querySelector('.sound-selector');
+    const customOption = document.createElement('div');
+    customOption.className = 'sound-option selected';
+    customOption.dataset.sound = 'custom';
+    customOption.onclick = () => selectSound('custom');
+    customOption.innerHTML = '<span class="sound-emoji">📁</span><span class="sound-name">' + file.name.substring(0, 20) + '</span><span class="sound-preview" onclick="event.stopPropagation(); previewSound('custom')">▶️ Probar</span>';
+    container.insertBefore(customOption, document.querySelector('.sound-upload'));
+    selectSound('custom');
+  };
+
+  document.getElementById('volume').addEventListener('input', function() {
+    volume = this.value / 100;
+    document.getElementById('vol-display').textContent = this.value + '%';
+  });
+
+  document.getElementById('alarm-hour').addEventListener('change', function() {
+    let v = parseInt(this.value); if (v < 0) v = 0; if (v > 23) v = 23;
+    this.value = String(v).padStart(2, '0');
+  });
+  document.getElementById('alarm-min').addEventListener('change', function() {
+    let v = parseInt(this.value); if (v < 0) v = 0; if (v > 59) v = 59;
+    this.value = String(v).padStart(2, '0');
+  });
+
+  if ('wakeLock' in navigator) {
+    navigator.wakeLock.request('screen').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
